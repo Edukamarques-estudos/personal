@@ -1,0 +1,1940 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f1115" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PersonalFit Pro — Gestão para Personal Trainer</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            dark: {
+              bg: '#0f1115',
+              card: '#181b20',
+              elevated: '#20242c',
+              border: '#282d37'
+            },
+            lime: {
+              neon: '#ccff00',
+              hover: '#b8e600'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js para Gráfico de Evolução de Peso -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- html2canvas para Print do Orçamento -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    body {
+      background-color: #090a0d;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Ocultar barra de rolagem horizontal na barra de datas */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Animações suaves */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+
+    /* Glow sutil nos elementos neon (#a3e635) */
+    .neon-glow {
+      box-shadow: 0 0 20px rgba(163, 230, 53, 0.25);
+    }
+    .neon-border-glow {
+      box-shadow: 0 0 18px rgba(163, 230, 53, 0.16);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#a3e635] selection:text-black">
+
+  <!-- Container Principal Mobile-First -->
+  <div id="appShell" class="max-w-md mx-auto min-h-screen bg-dark-bg relative shadow-2xl border-x border-dark-border/60 flex flex-col">
+
+    <!-- ==================== TELA DE LOGIN / CADASTRO ==================== -->
+    <div id="authScreen" class="flex-1 flex flex-col justify-center px-6 py-8 animate-fade-in">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 rounded-2xl bg-[#a3e635]/15 border border-[#a3e635]/40 flex items-center justify-center mx-auto mb-4 neon-glow">
+          <i data-lucide="dumbbell" class="w-8 h-8 text-[#a3e635]"></i>
+        </div>
+        <h1 class="text-3xl font-extrabold tracking-tight text-white">PersonalFit <span class="text-[#a3e635]">Pro</span></h1>
+        <p class="text-sm text-gray-400 mt-1.5">Sua agenda, alunos e orçamentos na palma da mão</p>
+      </div>
+
+      <!-- Status de Conexão Firebase Realtime Database -->
+      <div id="firebaseStatusBadge" class="mb-5 px-3.5 py-2.5 rounded-xl bg-dark-card border border-emerald-500/30 text-xs text-gray-200 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+          <span>Conectado ao Firebase: <strong class="text-[#a3e635]">personal-f4bda</strong></span>
+        </div>
+        <button type="button" onclick="openModal('apiKeyModal')" class="text-[11px] text-gray-400 hover:text-white underline shrink-0">
+          API Key
+        </button>
+      </div>
+
+      <!-- Formulário de Login / Criação de Conta -->
+      <form id="authForm" class="space-y-4 bg-dark-card p-5 rounded-2xl border border-dark-border">
+        <div class="flex rounded-xl bg-dark-bg p-1 border border-dark-border">
+          <button type="button" id="tabLoginBtn" onclick="setAuthMode('login')" class="flex-1 py-2 text-xs font-bold rounded-lg bg-[#a3e635] text-black transition">Entrar</button>
+          <button type="button" id="tabRegisterBtn" onclick="setAuthMode('register')" class="flex-1 py-2 text-xs font-bold rounded-lg text-gray-400 hover:text-white transition">Criar Conta</button>
+        </div>
+
+        <div id="registerNameGroup" class="hidden">
+          <label class="block text-xs font-medium text-gray-400 mb-1">Seu Nome Profissional</label>
+          <input type="text" id="authName" placeholder="Ex: Prof. Rafael Souza" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-400 mb-1">E-mail ou Usuário</label>
+          <input type="text" id="authEmail" required placeholder="personal@email.com" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-400 mb-1">Senha</label>
+          <input type="password" id="authPassword" required placeholder="••••••••" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+
+        <button type="submit" id="authSubmitBtn" class="w-full py-3.5 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-black font-extrabold text-sm transition shadow-lg">
+          Entrar na Conta
+        </button>
+
+        <p class="text-[11px] text-center text-gray-500">
+          Seus dados ficam salvos na nuvem em <code class="text-gray-400">personal-f4bda</code> isolados pela sua conta.
+        </p>
+      </form>
+
+      <!-- Botão Instalar PWA no Android -->
+      <button type="button" onclick="triggerPWAInstall()" class="pwa-install-btn mt-4 w-full py-3.5 px-4 rounded-2xl bg-dark-card hover:bg-dark-elevated border border-[#a3e635]/40 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+        <i data-lucide="smartphone" class="w-4 h-4 text-[#a3e635]"></i>
+        <span>Instalar App no Android</span>
+      </button>
+    </div>
+
+    <!-- ==================== ÁREA LOGADA DO APLICATIVO ==================== -->
+    <div id="mainApp" class="hidden flex-1 flex flex-col pb-24">
+
+      <!-- Cabeçalho Superior Fixo -->
+      <header class="sticky top-0 z-30 bg-dark-bg/95 backdrop-blur-md border-b border-dark-border px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-[#a3e635] flex items-center justify-center text-black font-black shadow">
+            <i data-lucide="dumbbell" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-base font-extrabold text-white leading-tight">PersonalFit <span class="text-[#a3e635]">Pro</span></h1>
+              <span id="syncIndicatorDot" class="w-2 h-2 rounded-full bg-emerald-400" title="Sincronizado com Firebase"></span>
+            </div>
+            <p id="headerSubtitle" class="text-[11px] text-gray-400 truncate max-w-[140px]">Sincronizado</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Botão Instalar App no Android -->
+          <button id="btnInstallPWA" onclick="triggerPWAInstall()" class="pwa-install-btn px-3 py-2 rounded-xl bg-[#a3e635]/15 hover:bg-[#a3e635]/25 border border-[#a3e635]/40 text-[#a3e635] text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Instalar App</span>
+          </button>
+
+          <!-- Botão Perfil / Configurações -->
+          <button onclick="switchScreen('finance')" class="w-9 h-9 rounded-xl bg-dark-card border border-dark-border flex items-center justify-center text-gray-300 hover:text-white" title="Perfil e Financeiro">
+            <i data-lucide="user-cog" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== TELA 1: AGENDA DIÁRIA ==================== -->
+      <section id="screen-agenda" class="px-4 pt-4 space-y-4 animate-fade-in">
+        <!-- Título + Botão Hoje + Seletor de Data -->
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-2xl font-extrabold text-white">Agenda</h2>
+            <p id="selectedDateFullLabel" class="text-xs text-gray-400 capitalize">Hoje</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="goToToday()" class="px-3 py-2 rounded-xl bg-dark-card border border-dark-border text-xs font-bold text-[#a3e635] hover:border-[#a3e635]/50 transition">
+              Hoje
+            </button>
+            <label class="relative px-3 py-2 rounded-xl bg-dark-card border border-dark-border text-xs font-semibold text-gray-200 flex items-center gap-1.5 cursor-pointer hover:border-[#a3e635]/50 transition">
+              <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#a3e635]"></i>
+              <span>Data</span>
+              <input type="date" id="datePickerInput" onchange="selectDateFromPicker(this.value)" class="absolute inset-0 opacity-0 cursor-pointer" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Barra Horizontal de Dias (12/11 seg | 13/11 ter ...) -->
+        <div id="dateStripContainer" class="flex gap-2 overflow-x-auto no-scrollbar py-1">
+          <!-- Preenchido via JS -->
+        </div>
+
+        <!-- Resumo do Dia -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-dark-card border border-dark-border rounded-2xl p-3 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] text-gray-400 block">Aulas no dia</span>
+              <span id="summaryDayCount" class="text-lg font-extrabold text-white">0</span>
+            </div>
+            <div class="w-8 h-8 rounded-xl bg-[#a3e635]/10 flex items-center justify-center text-[#a3e635]">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="bg-dark-card border border-dark-border rounded-2xl p-3 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] text-gray-400 block">Valor do dia</span>
+              <span id="summaryDayTotal" class="text-lg font-extrabold text-[#a3e635]">R$ 0</span>
+            </div>
+            <div class="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lista de Aulas Agendadas -->
+        <div id="scheduleList" class="space-y-3 pb-6">
+          <!-- Cartões de aula renderizados via JS -->
+        </div>
+
+        <!-- Botão Flutuante Agendar Nova Aula -->
+        <button onclick="openScheduleModal()" class="fixed bottom-20 right-4 sm:right-[calc(50%-210px)] z-30 w-14 h-14 rounded-2xl bg-[#a3e635] hover:bg-[#84cc16] text-black flex items-center justify-center shadow-xl neon-glow transition active:scale-90" title="Agendar Aula">
+          <i data-lucide="plus" class="w-7 h-7 stroke-[2.5]"></i>
+        </button>
+      </section>
+
+      <!-- ==================== TELA 2: GERENCIAMENTO (ALUNOS / SERVIÇOS / ACADEMIAS) ==================== -->
+      <section id="screen-manage" class="hidden px-4 pt-4 space-y-4 animate-fade-in">
+        <div class="flex items-center justify-between">
+          <h2 class="text-2xl font-extrabold text-white">Cadastros</h2>
+          <button onclick="openCurrentManageModal()" class="px-3.5 py-2 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-black text-xs font-extrabold flex items-center gap-1.5 shadow transition active:scale-95">
+            <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+            <span id="btnAddManageLabel">Novo Aluno</span>
+          </button>
+        </div>
+
+        <!-- Sub-Abas (Alunos | Serviços | Academias) -->
+        <div class="flex p-1 rounded-2xl bg-dark-card border border-dark-border">
+          <button onclick="switchManageTab('students')" id="tab-manage-students" class="flex-1 py-2.5 text-xs font-bold rounded-xl bg-[#a3e635] text-black transition">Alunos</button>
+          <button onclick="switchManageTab('services')" id="tab-manage-services" class="flex-1 py-2.5 text-xs font-bold rounded-xl text-gray-400 hover:text-white transition">Serviços</button>
+          <button onclick="switchManageTab('gyms')" id="tab-manage-gyms" class="flex-1 py-2.5 text-xs font-bold rounded-xl text-gray-400 hover:text-white transition">Academias</button>
+        </div>
+
+        <!-- Conteúdo Aba Alunos -->
+        <div id="manage-content-students" class="space-y-3">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-gray-500 absolute left-3.5 top-3.5"></i>
+            <input type="text" id="searchStudentInput" oninput="renderStudentsList()" placeholder="Buscar aluno por nome..." class="w-full pl-10 pr-4 py-3 rounded-xl bg-dark-card border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+          </div>
+          <div id="studentsList" class="space-y-3"></div>
+        </div>
+
+        <!-- Conteúdo Aba Serviços -->
+        <div id="manage-content-services" class="hidden space-y-3">
+          <div id="servicesList" class="space-y-3"></div>
+        </div>
+
+        <!-- Conteúdo Aba Academias -->
+        <div id="manage-content-gyms" class="hidden space-y-3">
+          <div id="gymsList" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TELA 3: ORÇAMENTOS + PRINT WHATSAPP ==================== -->
+      <section id="screen-quotes" class="hidden px-4 pt-4 space-y-4 animate-fade-in">
+        <div>
+          <h2 class="text-2xl font-extrabold text-white">Orçamento Rápido</h2>
+          <p class="text-xs text-gray-400">Monte a proposta e envie a imagem direto no WhatsApp</p>
+        </div>
+
+        <!-- Formulário de Montagem do Orçamento -->
+        <div class="bg-dark-card border border-dark-border rounded-2xl p-4 space-y-3.5">
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1">Nome do Cliente / Interessado</label>
+            <input type="text" id="quoteClientName" oninput="updateQuotePreview()" placeholder="Ex: Lucas Mendes" class="w-full px-3.5 py-2.5 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1.5">Selecione os Serviços</label>
+            <div id="quoteServicesCheckboxes" class="space-y-2 max-h-40 overflow-y-auto pr-1">
+              <!-- Checkboxes dos serviços cadastrados -->
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">Local / Academia</label>
+              <select id="quoteGymSelect" onchange="updateQuotePreview()" class="w-full px-3 py-2.5 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]">
+                <!-- Opções via JS -->
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">Desconto (R$)</label>
+              <input type="number" id="quoteDiscount" min="0" step="5" value="0" oninput="updateQuotePreview()" class="w-full px-3 py-2.5 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1">Validade da Proposta</label>
+            <input type="text" id="quoteValidity" value="Válido por 7 dias" oninput="updateQuotePreview()" class="w-full px-3.5 py-2.5 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+          </div>
+        </div>
+
+        <!-- CARTÃO VISUAL PARA PRINT (CAPTURADO PELO HTML2CANVAS) -->
+        <div class="pt-1">
+          <p class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold mb-2 text-center">Pré-visualização do Cartão</p>
+
+          <div id="quoteCardCapture" class="rounded-2xl p-6 bg-gradient-to-br from-[#1b1f27] via-[#14171d] to-[#0d0f13] border-2 border-[#a3e635] neon-border-glow relative overflow-hidden">
+            <div class="flex items-start justify-between mb-4">
+              <div>
+                <span class="inline-block px-2.5 py-0.5 rounded-md bg-[#a3e635]/15 text-[#a3e635] text-[10px] font-bold tracking-wider uppercase mb-1">
+                  Personal Trainer
+                </span>
+                <h3 id="previewPersonalName" class="text-sm font-bold text-white">Prof. Personal Trainer</h3>
+                <p id="previewPersonalCref" class="text-[11px] text-gray-400">CREF: 000000-G/SP</p>
+                <p id="previewPersonalPhone" class="text-[11px] text-gray-400"></p>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-[#a3e635] text-black flex items-center justify-center font-black">
+                <i data-lucide="dumbbell" class="w-5 h-5"></i>
+              </div>
+            </div>
+
+            <div class="border-t border-white/10 pt-3 mb-4">
+              <h4 class="text-xl font-black tracking-tight text-white uppercase">Proposta de Treinamento</h4>
+              <p class="text-sm text-gray-300 mt-1">Cliente: <strong id="previewClientName" class="text-white">Novo Aluno</strong></p>
+            </div>
+
+            <!-- Itens Selecionados -->
+            <div id="previewItemsList" class="space-y-2 mb-4 bg-black/30 rounded-xl p-3.5 border border-white/5">
+              <div class="flex justify-between text-sm">
+                <span class="text-gray-300">Selecione um serviço acima</span>
+                <span class="font-bold text-white">R$ 0,00</span>
+              </div>
+            </div>
+
+            <div id="previewDiscountRow" class="hidden flex justify-between text-xs text-emerald-400 font-semibold px-1 mb-2">
+              <span>Desconto especial</span>
+              <span id="previewDiscountValue">- R$ 0,00</span>
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-gray-400 border-t border-white/10 pt-3 mb-3">
+              <span>Local: <strong id="previewGymName" class="text-gray-200">A combinar</strong></span>
+              <span id="previewDateToday"></span>
+            </div>
+
+            <div class="bg-[#a3e635]/10 border border-[#a3e635]/30 rounded-xl p-3.5 text-center">
+              <span class="text-xs text-gray-300 block">Investimento Total</span>
+              <span id="previewTotalValue" class="text-2xl font-black text-[#a3e635]">R$ 0,00</span>
+              <span id="previewValidityText" class="block text-[11px] text-gray-400 mt-1">Válido por 7 dias</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botão Print + Enviar no WhatsApp -->
+        <button onclick="shareQuoteImageWhatsApp()" id="btnShareQuote" class="w-full py-4 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-black font-extrabold text-sm flex items-center justify-center gap-2.5 shadow-lg transition active:scale-95">
+          <i data-lucide="share-2" class="w-5 h-5 stroke-[2.5]"></i>
+          <span>Gerar Imagem e Enviar no WhatsApp</span>
+        </button>
+      </section>
+
+      <!-- ==================== TELA 4: FINANCEIRO & PERFIL ==================== -->
+      <section id="screen-finance" class="hidden px-4 pt-4 space-y-5 animate-fade-in">
+        <div>
+          <h2 class="text-2xl font-extrabold text-white">Financeiro & Perfil</h2>
+          <p class="text-xs text-gray-400">Resumo de recebimentos e dados profissionais</p>
+        </div>
+
+        <!-- Cards Resumo Financeiro -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-dark-card border border-emerald-500/30 rounded-2xl p-3">
+            <span class="text-[11px] text-gray-400 flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Recebido
+            </span>
+            <p id="finTotalPaid" class="text-sm font-extrabold text-emerald-400 mt-1">R$ 0</p>
+          </div>
+          <div class="bg-dark-card border border-amber-500/30 rounded-2xl p-3">
+            <span class="text-[11px] text-gray-400 flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> A Receber
+            </span>
+            <p id="finTotalPending" class="text-sm font-extrabold text-amber-400 mt-1">R$ 0</p>
+          </div>
+          <div class="bg-dark-card border border-[#a3e635]/30 rounded-2xl p-3">
+            <span class="text-[11px] text-gray-400 flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#a3e635]"></span> Previsão
+            </span>
+            <p id="finTotalForecast" class="text-sm font-extrabold text-[#a3e635] mt-1">R$ 0</p>
+          </div>
+        </div>
+
+        <!-- Lista de Pagamentos Pendentes -->
+        <div class="bg-dark-card border border-dark-border rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-bold text-white flex items-center justify-between">
+            <span>Aulas com Pagamento Pendente</span>
+            <span id="pendingCountBadge" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-xs">0</span>
+          </h3>
+          <div id="pendingPaymentsList" class="space-y-2.5">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+
+        <!-- Configurações do Perfil do Personal -->
+        <div class="bg-dark-card border border-dark-border rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="award" class="w-4 h-4 text-[#a3e635]"></i>
+            <span>Seus Dados Profissionais (Orçamentos)</span>
+          </h3>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Nome Profissional</label>
+            <input type="text" id="profileNameInput" placeholder="Ex: Prof. Rafael Souza" class="w-full px-3.5 py-2.5 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Registro CREF</label>
+              <input type="text" id="profileCrefInput" placeholder="CREF 123456-G/SP" class="w-full px-3 py-2.5 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Seu WhatsApp</label>
+              <input type="tel" id="profilePhoneInput" placeholder="(11) 99999-9999" class="w-full px-3 py-2.5 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+            </div>
+          </div>
+          <button onclick="savePersonalProfile()" class="w-full py-3 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-black font-bold text-xs transition">
+            Salvar Dados Profissionais
+          </button>
+        </div>
+
+        <!-- Info Conexão Firebase -->
+        <div class="bg-dark-card border border-dark-border rounded-2xl p-4 space-y-2 text-xs text-gray-400">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white">Banco de Dados na Nuvem</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-semibold">Online</span>
+          </div>
+          <p class="truncate text-[11px]">URL: <span class="text-gray-300">https://personal-f4bda-default-rtdb.firebaseio.com/</span></p>
+          <p class="text-[11px]">Conta ativa: <strong id="activeUserLabel" class="text-[#a3e635]">-</strong></p>
+        </div>
+
+        <!-- Botão Sair -->
+        <button onclick="logoutUser()" class="w-full py-3.5 rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 font-bold text-sm flex items-center justify-center gap-2 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>Sair da Conta</span>
+        </button>
+      </section>
+
+      <!-- ==================== BARRA DE NAVEGAÇÃO INFERIOR ==================== -->
+      <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-30 bg-dark-card/95 backdrop-blur-md border-t border-dark-border px-2 py-2 flex justify-around items-center">
+        <button onclick="switchScreen('agenda')" id="nav-agenda" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-[#a3e635]">
+          <i data-lucide="calendar-days" class="w-5 h-5"></i>
+          <span class="text-[11px] font-bold">Agenda</span>
+        </button>
+        <button onclick="switchScreen('manage')" id="nav-manage" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-gray-400 hover:text-white">
+          <i data-lucide="users" class="w-5 h-5"></i>
+          <span class="text-[11px] font-semibold">Cadastros</span>
+        </button>
+        <button onclick="switchScreen('quotes')" id="nav-quotes" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-gray-400 hover:text-white">
+          <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          <span class="text-[11px] font-semibold">Orçamentos</span>
+        </button>
+        <button onclick="switchScreen('finance')" id="nav-finance" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-gray-400 hover:text-white">
+          <i data-lucide="circle-dollar-sign" class="w-5 h-5"></i>
+          <span class="text-[11px] font-semibold">Financeiro</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ==================== MODAIS DO APLICATIVO ==================== -->
+
+  <!-- Modal 1: Agendar Nova Aula (com Repetição Semanal) -->
+  <div id="scheduleModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-dark-card border border-dark-border w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 animate-fade-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-dark-border pb-3">
+        <h3 class="text-lg font-extrabold text-white">Agendar Aula</h3>
+        <button onclick="closeModal('scheduleModal')" class="p-1.5 rounded-lg bg-dark-bg text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="scheduleForm" onsubmit="saveScheduleClass(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Aluno</label>
+          <select id="schedStudentId" required class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Data</label>
+            <input type="date" id="schedDate" required class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Horário</label>
+            <input type="time" id="schedTime" required value="08:00" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Academia / Local</label>
+          <select id="schedGymId" required class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Serviço Contratado</label>
+            <select id="schedServiceId" onchange="onScheduleServiceChange()" required class="w-full px-3 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Valor (R$)</label>
+            <input type="number" step="0.01" id="schedPrice" required class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Pagamento</label>
+            <select id="schedPaymentStatus" class="w-full px-3 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]">
+              <option value="pago">Pago</option>
+              <option value="pendente">Pendente</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Repetir Semanalmente</label>
+            <select id="schedRepeatWeeks" class="w-full px-3 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]">
+              <option value="1">Apenas este dia</option>
+              <option value="4">Por 4 semanas (1 mês)</option>
+              <option value="8">Por 8 semanas (2 meses)</option>
+              <option value="12">Por 12 semanas (3 meses)</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-black font-extrabold text-sm transition">
+          Confirmar Agendamento
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Concluir Aula + Registrar Peso do Dia -->
+  <div id="completeClassModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-dark-card border border-[#a3e635]/40 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between border-b border-dark-border pb-3">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">Concluir Aula</h3>
+          <p id="completeClassStudentName" class="text-xs text-[#a3e635] font-semibold">Aluno</p>
+        </div>
+        <button onclick="closeModal('completeClassModal')" class="p-1.5 rounded-lg bg-dark-bg text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="confirmCompleteClass(event)" class="space-y-4">
+        <input type="hidden" id="completeClassId" />
+        <div class="bg-dark-bg border border-dark-border rounded-2xl p-4">
+          <label class="block text-xs font-bold text-gray-300 mb-1.5 flex items-center gap-1.5">
+            <i data-lucide="scale" class="w-4 h-4 text-[#a3e635]"></i>
+            <span>Peso Atual do Aluno Hoje (kg)</span>
+          </label>
+          <input type="number" step="0.1" id="completeClassWeight" required placeholder="Ex: 82.5" class="w-full px-4 py-3 rounded-xl bg-dark-card border border-[#a3e635]/50 text-xl font-extrabold text-white focus:outline-none focus:border-[#a3e635]" />
+          <p class="text-[11px] text-gray-400 mt-1.5">Este peso será salvo no gráfico de evolução com a data da aula.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Observação do Treino (Opcional)</label>
+          <input type="text" id="completeClassNote" placeholder="Ex: Treino A - Peito e Tríceps, aumentou carga" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-black font-extrabold text-sm flex items-center justify-center gap-2 transition">
+          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          <span>Concluir Aula e Salvar Peso</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: Cadastrar / Editar Aluno -->
+  <div id="studentModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-dark-card border border-dark-border w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between border-b border-dark-border pb-3">
+        <h3 id="studentModalTitle" class="text-lg font-extrabold text-white">Novo Aluno</h3>
+        <button onclick="closeModal('studentModal')" class="p-1.5 rounded-lg bg-dark-bg text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveStudent(event)" class="space-y-3.5">
+        <input type="hidden" id="editStudentId" />
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Nome Completo</label>
+          <input type="text" id="studentName" required placeholder="Ex: Carlos Silva" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">WhatsApp (com DDD)</label>
+          <input type="tel" id="studentPhone" placeholder="Ex: 11999998888" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Peso Inicial (kg)</label>
+            <input type="number" step="0.1" id="studentInitialWeight" required placeholder="Ex: 88.5" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Peso Meta (kg)</label>
+            <input type="number" step="0.1" id="studentGoalWeight" placeholder="Ex: 80.0" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Objetivo / Observações Médicas</label>
+          <textarea id="studentNotes" rows="2" placeholder="Ex: Hipertrofia, cuidado com lombar..." class="w-full px-3.5 py-2.5 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]"></textarea>
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-black font-extrabold text-sm transition">
+          Salvar Cadastro do Aluno
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 4: Evolução de Peso do Aluno (Gráfico + Histórico) -->
+  <div id="evolutionModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-dark-card border border-dark-border w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 animate-fade-in max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-dark-border pb-3">
+        <div>
+          <h3 id="evoStudentName" class="text-lg font-extrabold text-white">Evolução</h3>
+          <p class="text-xs text-gray-400">Acompanhamento de peso corporal</p>
+        </div>
+        <button onclick="closeModal('evolutionModal')" class="p-1.5 rounded-lg bg-dark-bg text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <!-- Cards Resumo Peso -->
+      <div class="grid grid-cols-3 gap-2 bg-dark-bg p-3 rounded-2xl border border-[#a3e635]/30">
+        <div>
+          <span class="text-[10px] text-gray-400 block">Peso Inicial</span>
+          <span id="evoInitialWeight" class="text-sm font-extrabold text-white">0 kg</span>
+        </div>
+        <div>
+          <span class="text-[10px] text-gray-400 block">Peso Atual</span>
+          <span id="evoCurrentWeight" class="text-sm font-extrabold text-white">0 kg</span>
+        </div>
+        <div>
+          <span class="text-[10px] text-gray-400 block">Diferença</span>
+          <span id="evoDiffWeight" class="text-sm font-extrabold text-[#a3e635]">0 kg</span>
+        </div>
+      </div>
+
+      <!-- Gráfico Chart.js -->
+      <div class="bg-dark-bg p-3.5 rounded-2xl border border-dark-border">
+        <canvas id="weightChartCanvas" height="170"></canvas>
+      </div>
+
+      <!-- Registrar Novo Peso Manualmente -->
+      <form onsubmit="addManualWeightEntry(event)" class="flex gap-2">
+        <input type="hidden" id="evoStudentId" />
+        <input type="number" step="0.1" id="manualWeightInput" required placeholder="Novo peso (kg)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#a3e635] text-black font-bold text-xs">
+          + Registrar
+        </button>
+      </form>
+
+      <!-- Lista Cronológica de Pesagens -->
+      <div>
+        <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Histórico de Registros</h4>
+        <div id="evoHistoryList" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: Cadastrar Serviço -->
+  <div id="serviceModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-dark-card border border-dark-border w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between border-b border-dark-border pb-3">
+        <h3 class="text-lg font-extrabold text-white">Cadastrar Serviço</h3>
+        <button onclick="closeModal('serviceModal')" class="p-1.5 rounded-lg bg-dark-bg text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveService(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Nome do Serviço / Pacote</label>
+          <input type="text" id="serviceName" required placeholder="Ex: Pacote 12 Aulas Mensais" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Valor (R$)</label>
+          <input type="number" step="0.01" id="servicePrice" required placeholder="Ex: 960.00" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Descrição Curta (Opcional)</label>
+          <input type="text" id="serviceDesc" placeholder="Ex: R$ 80,00 por aula • 3x na semana" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-black font-extrabold text-sm transition">
+          Salvar Serviço
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 6: Cadastrar Academia / Local -->
+  <div id="gymModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-dark-card border border-dark-border w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between border-b border-dark-border pb-3">
+        <h3 class="text-lg font-extrabold text-white">Cadastrar Academia / Local</h3>
+        <button onclick="closeModal('gymModal')" class="p-1.5 rounded-lg bg-dark-bg text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveGym(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Nome da Academia ou Local</label>
+          <input type="text" id="gymName" required placeholder="Ex: Smart Fit Paulista" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Endereço / Referência</label>
+          <input type="text" id="gymAddress" placeholder="Ex: Av. Paulista, 1000" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1.5">Cor da Etiqueta na Agenda</label>
+          <select id="gymColor" class="w-full px-3.5 py-3 rounded-xl bg-dark-bg border border-dark-border text-sm text-white focus:outline-none focus:border-[#a3e635]">
+            <option value="amber">Amarelo / Laranja</option>
+            <option value="blue">Azul</option>
+            <option value="emerald">Verde Esmeralda</option>
+            <option value="purple">Roxo</option>
+            <option value="rose">Rosa / Vermelho</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-black font-extrabold text-sm transition">
+          Salvar Local
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 7: Instruções de Instalação PWA no Android / iOS -->
+  <div id="pwaInstructionsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-dark-card border border-[#a3e635]/40 w-full max-w-sm rounded-3xl p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="smartphone" class="w-5 h-5 text-[#a3e635]"></i>
+          <h3 class="text-base font-extrabold text-white">Instalar no Celular</h3>
+        </div>
+        <button onclick="closeModal('pwaInstructionsModal')" class="p-1 rounded-lg text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-gray-300 leading-relaxed">
+        Para ter o ícone do <strong>PersonalFit Pro</strong> na tela inicial e abrir em tela cheia:
+      </p>
+      <ol class="space-y-2.5 text-xs text-gray-200 bg-dark-bg p-3.5 rounded-2xl border border-dark-border">
+        <li class="flex items-start gap-2">
+          <span class="w-5 h-5 rounded-full bg-[#a3e635] text-black font-bold flex items-center justify-center shrink-0">1</span>
+          <span>No <strong>Android (Chrome)</strong>: toque nos <strong>3 pontinhos (⋮)</strong> no canto superior direito e escolha <strong>"Instalar aplicativo"</strong>.</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="w-5 h-5 rounded-full bg-[#a3e635] text-black font-bold flex items-center justify-center shrink-0">2</span>
+          <span>No <strong>iPhone (Safari)</strong>: toque no ícone de <strong>Compartilhar (⬆️)</strong> na barra inferior e escolha <strong>"Adicionar à Tela de Início"</strong>.</span>
+        </li>
+      </ol>
+      <button onclick="closeModal('pwaInstructionsModal')" class="w-full py-3 rounded-xl bg-[#a3e635] text-black font-bold text-xs">
+        Entendi!
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal 8: Configuração Opcional da API Key do Firebase Auth -->
+  <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-dark-card border border-dark-border w-full max-w-sm rounded-3xl p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Configuração Firebase</h3>
+        <button onclick="closeModal('apiKeyModal')" class="p-1 rounded-lg text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-gray-400 leading-relaxed">
+        O app já está conectado ao seu Realtime Database (<code class="text-[#a3e635]">personal-f4bda</code>). Caso queira ativar também a autenticação oficial do Firebase Auth, cole sua Web API Key abaixo (opcional):
+      </p>
+      <input type="text" id="optionalApiKeyInput" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 rounded-xl bg-dark-bg border border-dark-border text-xs text-white focus:outline-none focus:border-[#a3e635]" />
+      <button onclick="saveOptionalApiKey()" class="w-full py-3 rounded-xl bg-[#a3e635] text-black font-bold text-xs">
+        Salvar Configuração
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast / Notificação Flutuante -->
+  <div id="toastNotification" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#a3e635] text-black font-bold text-xs shadow-2xl flex items-center gap-2 animate-fade-in">
+    <i data-lucide="check-circle" class="w-4 h-4"></i>
+    <span id="toastMessage">Ação realizada!</span>
+  </div>
+
+  <!-- ==================== SCRIPT PRINCIPAL (FIREBASE REALTIME DB + LÓGICA) ==================== -->
+  <script>
+    // =========================================================================
+    // 1. CONFIGURAÇÃO DO FIREBASE REALTIME DATABASE
+    // =========================================================================
+    const FIREBASE_DB_URL = "https://personal-f4bda-default-rtdb.firebaseio.com";
+    let optionalFirebaseApiKey = localStorage.getItem('personalfit_firebase_apikey') || "";
+
+    // =========================================================================
+    // 2. ESTADO GLOBAL DO APLICATIVO
+    // =========================================================================
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    const state = {
+      userKey: null,
+      userEmail: '',
+      authToken: null,
+      authMode: 'login',
+      selectedDate: todayStr,
+      currentScreen: 'agenda',
+      currentManageTab: 'students',
+      profile: {
+        name: 'Personal Trainer',
+        cref: 'CREF 000000-G/SP',
+        phone: ''
+      },
+      students: [],
+      services: [],
+      gyms: [],
+      classes: []
+    };
+
+    let weightChartInstance = null;
+    let syncInterval = null;
+
+    // Gera uma chave segura e determinística para o nó do usuário no Realtime Database
+    async function computeUserKey(identifier, password) {
+      const normalized = identifier.trim().toLowerCase();
+      const safeEmailSlug = normalized.replace(/[^a-z0-9]/g, '_');
+      const msgBuffer = new TextEncoder().encode(normalized + "::" + password);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 20);
+      return `${safeEmailSlug}_${hashHex}`;
+    }
+
+    // Dados iniciais para novos usuários cadastrados
+    function getInitialTemplateData(name) {
+      return {
+        profile: {
+          name: name || 'Personal Trainer',
+          cref: 'CREF Pendente',
+          phone: ''
+        },
+        gyms: [
+          { id: 'g1', name: 'Academia Principal', address: 'Centro', color: 'amber' },
+          { id: 'g2', name: 'Condomínio / Domicílio', address: 'Atendimento local', color: 'blue' }
+        ],
+        services: [
+          { id: 's1', name: 'Pacote Mensal (3x/sem)', price: 85.00, desc: 'Valor unitário no pacote 12 aulas' },
+          { id: 's2', name: 'Aula Avulsa', price: 110.00, desc: 'Treino personalizado avulso' },
+          { id: 's3', name: 'Avaliação Física Completa', price: 120.00, desc: 'Bioimpedância + Perimetria' }
+        ],
+        students: [],
+        classes: []
+      };
+    }
+
+    // =========================================================================
+    // 3. SINCRONIZAÇÃO COM FIREBASE REALTIME DATABASE (REST API)
+    // =========================================================================
+    function getDbEndpoint(path = '') {
+      const cleanPath = path ? `/${path}` : '';
+      const authQuery = state.authToken ? `?auth=${state.authToken}` : '';
+      return `${FIREBASE_DB_URL}/usuarios/${state.userKey}${cleanPath}.json${authQuery}`;
+    }
+
+    function setSyncStatus(status) {
+      const dot = document.getElementById('syncIndicatorDot');
+      if (!dot) return;
+      if (status === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+      } else if (status === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-red-500';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      }
+    }
+
+    async function fetchUserDataFromFirebase(silent = false) {
+      if (!state.userKey) return null;
+      if (!silent) setSyncStatus('syncing');
+      try {
+        const res = await fetch(getDbEndpoint());
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        setSyncStatus('ok');
+        return data;
+      } catch (err) {
+        console.error('Erro ao ler do Firebase:', err);
+        setSyncStatus('error');
+        if (!silent) showToast('Erro de conexão com o Firebase. Verifique as regras do banco.');
+        return null;
+      }
+    }
+
+    async function saveAllUserDataToFirebase() {
+      if (!state.userKey) return;
+      setSyncStatus('syncing');
+      const payload = {
+        email: state.userEmail,
+        updatedAt: new Date().toISOString(),
+        profile: state.profile,
+        students: state.students,
+        services: state.services,
+        gyms: state.gyms,
+        classes: state.classes
+      };
+
+      try {
+        const res = await fetch(getDbEndpoint(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setSyncStatus('ok');
+      } catch (err) {
+        console.error('Erro ao salvar no Firebase:', err);
+        setSyncStatus('error');
+        showToast('Falha ao sincronizar com a nuvem.');
+      }
+    }
+
+    function applyCloudDataToState(data) {
+      if (!data) return;
+      state.profile = data.profile || state.profile;
+      state.students = Array.isArray(data.students) ? data.students : (data.students ? Object.values(data.students) : []);
+      state.services = Array.isArray(data.services) ? data.services : (data.services ? Object.values(data.services) : []);
+      state.gyms = Array.isArray(data.gyms) ? data.gyms : (data.gyms ? Object.values(data.gyms) : []);
+      state.classes = Array.isArray(data.classes) ? data.classes : (data.classes ? Object.values(data.classes) : []);
+
+      document.getElementById('headerSubtitle').textContent = state.profile.name || state.userEmail;
+      document.getElementById('activeUserLabel').textContent = state.userEmail;
+      refreshAllUI();
+    }
+
+    // =========================================================================
+    // 4. PWA: MANIFEST DINÂMICO E BOTÃO INSTALAR NO ANDROID
+    // =========================================================================
+    let deferredPrompt = null;
+
+    (function setupDynamicPWAManifest() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0f1115"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="220" fill="#a3e635">PF</text></svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(svgIcon);
+      const manifest = {
+        name: "PersonalFit Pro",
+        short_name: "PersonalFit",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#0f1115",
+        theme_color: "#0f1115",
+        icons: [
+          { src: iconUrl, sizes: "192x192", type: "image/svg+xml" },
+          { src: iconUrl, sizes: "512x512", type: "image/svg+xml" }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(blob);
+      document.head.appendChild(link);
+    })();
+
+    // Oculta botão de instalação se já estiver aberto em modo standalone (app instalado)
+    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+      document.querySelectorAll('.pwa-install-btn').forEach(btn => btn.classList.add('hidden'));
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.querySelectorAll('.pwa-install-btn').forEach(btn => btn.classList.remove('hidden'));
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      document.querySelectorAll('.pwa-install-btn').forEach(btn => btn.classList.add('hidden'));
+      showToast('Aplicativo instalado no dispositivo!');
+    });
+
+    window.triggerPWAInstall = async function () {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          deferredPrompt = null;
+        }
+      } else {
+        openModal('pwaInstructionsModal');
+      }
+    };
+
+    // =========================================================================
+    // 5. AUTENTICAÇÃO DE USUÁRIO NO FIREBASE
+    // =========================================================================
+    window.setAuthMode = function (mode) {
+      state.authMode = mode;
+      const loginTab = document.getElementById('tabLoginBtn');
+      const regTab = document.getElementById('tabRegisterBtn');
+      const nameGroup = document.getElementById('registerNameGroup');
+      const submitBtn = document.getElementById('authSubmitBtn');
+
+      if (mode === 'login') {
+        loginTab.className = 'flex-1 py-2 text-xs font-bold rounded-lg bg-[#a3e635] text-black transition';
+        regTab.className = 'flex-1 py-2 text-xs font-bold rounded-lg text-gray-400 hover:text-white transition';
+        nameGroup.classList.add('hidden');
+        submitBtn.textContent = 'Entrar na Conta';
+      } else {
+        regTab.className = 'flex-1 py-2 text-xs font-bold rounded-lg bg-[#a3e635] text-black transition';
+        loginTab.className = 'flex-1 py-2 text-xs font-bold rounded-lg text-gray-400 hover:text-white transition';
+        nameGroup.classList.remove('hidden');
+        submitBtn.textContent = 'Criar Conta na Nuvem';
+      }
+    };
+
+    window.saveOptionalApiKey = function () {
+      optionalFirebaseApiKey = document.getElementById('optionalApiKeyInput').value.trim();
+      localStorage.setItem('personalfit_firebase_apikey', optionalFirebaseApiKey);
+      closeModal('apiKeyModal');
+      showToast('Configuração de API Key salva!');
+    };
+
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const name = document.getElementById('authName').value.trim();
+      const submitBtn = document.getElementById('authSubmitBtn');
+
+      submitBtn.disabled = true;
+      const originalText = submitBtn.textContent;
+      submitBtn.textContent = 'Conectando ao Firebase...';
+
+      try {
+        // Se o usuário configurou uma Web API Key do Firebase Auth, autentica via Identity Toolkit
+        if (optionalFirebaseApiKey && email.includes('@')) {
+          const endpoint = state.authMode === 'register'
+            ? `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${optionalFirebaseApiKey}`
+            : `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${optionalFirebaseApiKey}`;
+
+          const authRes = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, returnSecureToken: true })
+          });
+          const authData = await authRes.json();
+          if (!authRes.ok) {
+            throw new Error(authData.error?.message || 'Erro de autenticação');
+          }
+          state.authToken = authData.idToken;
+          state.userKey = authData.localId;
+        } else {
+          // Autenticação direta via chave derivada segura no Realtime Database
+          state.userKey = await computeUserKey(email, password);
+        }
+
+        state.userEmail = email;
+        const existingData = await fetchUserDataFromFirebase();
+
+        if (state.authMode === 'register') {
+          if (existingData && existingData.profile) {
+            showToast('Esta conta já existe! Entrando...');
+            applyCloudDataToState(existingData);
+          } else {
+            const initialData = getInitialTemplateData(name || email.split('@')[0]);
+            applyCloudDataToState(initialData);
+            await saveAllUserDataToFirebase();
+            showToast('Conta criada e sincronizada no Firebase!');
+          }
+        } else {
+          if (existingData && existingData.profile) {
+            applyCloudDataToState(existingData);
+            showToast('Dados carregados do Firebase!');
+          } else {
+            // Se for primeiro acesso direto no modo entrar, inicializa base para o usuário
+            const initialData = getInitialTemplateData(email.split('@')[0]);
+            applyCloudDataToState(initialData);
+            await saveAllUserDataToFirebase();
+            showToast('Bem-vindo! Espaço criado na nuvem.');
+          }
+        }
+
+        // Salva sessão localmente para reabrir logado
+        localStorage.setItem('personalfit_session', JSON.stringify({
+          userKey: state.userKey,
+          userEmail: state.userEmail,
+          authToken: state.authToken
+        }));
+
+        enterAuthenticatedApp();
+      } catch (err) {
+        showToast('Erro: ' + err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+      }
+    });
+
+    function enterAuthenticatedApp() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      refreshAllUI();
+
+      // Polling leve a cada 15s para manter sincronizado caso edite em outro aparelho
+      if (syncInterval) clearInterval(syncInterval);
+      syncInterval = setInterval(async () => {
+        const fresh = await fetchUserDataFromFirebase(true);
+        if (fresh && fresh.profile) {
+          applyCloudDataToState(fresh);
+        }
+      }, 15000);
+    }
+
+    // Restaura sessão automaticamente se já estiver logado
+    (async function restoreSession() {
+      document.getElementById('optionalApiKeyInput').value = optionalFirebaseApiKey;
+      const savedSession = localStorage.getItem('personalfit_session');
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession);
+          if (parsed.userKey) {
+            state.userKey = parsed.userKey;
+            state.userEmail = parsed.userEmail;
+            state.authToken = parsed.authToken || null;
+            enterAuthenticatedApp();
+            const cloudData = await fetchUserDataFromFirebase();
+            if (cloudData) applyCloudDataToState(cloudData);
+          }
+        } catch (e) {
+          localStorage.removeItem('personalfit_session');
+        }
+      }
+    })();
+
+    window.logoutUser = function () {
+      if (syncInterval) clearInterval(syncInterval);
+      localStorage.removeItem('personalfit_session');
+      state.userKey = null;
+      state.authToken = null;
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+      showToast('Você saiu da sua conta.');
+    };
+
+    // =========================================================================
+    // 6. NAVEGAÇÃO ENTRE TELAS E ABAS
+    // =========================================================================
+    window.switchScreen = function (screenName) {
+      state.currentScreen = screenName;
+      ['agenda', 'manage', 'quotes', 'finance'].forEach(s => {
+        document.getElementById(`screen-${s}`).classList.add('hidden');
+        const navBtn = document.getElementById(`nav-${s}`);
+        navBtn.classList.remove('text-[#a3e635]');
+        navBtn.classList.add('text-gray-400');
+      });
+
+      document.getElementById(`screen-${screenName}`).classList.remove('hidden');
+      const activeNav = document.getElementById(`nav-${screenName}`);
+      activeNav.classList.remove('text-gray-400');
+      activeNav.classList.add('text-[#a3e635]');
+
+      if (screenName === 'quotes') initQuoteBuilder();
+      if (screenName === 'finance') renderFinanceScreen();
+      lucide.createIcons();
+    };
+
+    window.switchManageTab = function (tab) {
+      state.currentManageTab = tab;
+      ['students', 'services', 'gyms'].forEach(t => {
+        document.getElementById(`manage-content-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-manage-${t}`);
+        btn.className = 'flex-1 py-2.5 text-xs font-bold rounded-xl text-gray-400 hover:text-white transition';
+      });
+
+      document.getElementById(`manage-content-${tab}`).classList.remove('hidden');
+      document.getElementById(`tab-manage-${tab}`).className = 'flex-1 py-2.5 text-xs font-bold rounded-xl bg-[#a3e635] text-black transition';
+
+      const labels = { students: 'Novo Aluno', services: 'Novo Serviço', gyms: 'Novo Local' };
+      document.getElementById('btnAddManageLabel').textContent = labels[tab];
+    };
+
+    window.openCurrentManageModal = function () {
+      if (state.currentManageTab === 'students') openStudentModal();
+      if (state.currentManageTab === 'services') openModal('serviceModal');
+      if (state.currentManageTab === 'gyms') openModal('gymModal');
+    };
+
+    window.openModal = function (id) {
+      document.getElementById(id).classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.closeModal = function (id) {
+      document.getElementById(id).classList.add('hidden');
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById('toastNotification');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      lucide.createIcons();
+      setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    // =========================================================================
+    // 7. TELA 1: AGENDA DIÁRIA (12/11 seg | horário | local | serviço/valor)
+    // =========================================================================
+    function renderDateStrip() {
+      const container = document.getElementById('dateStripContainer');
+      container.innerHTML = '';
+
+      const baseDate = new Date(state.selectedDate + 'T12:00:00');
+      const weekDays = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+
+      for (let i = -2; i <= 7; i++) {
+        const d = new Date(baseDate);
+        d.setDate(baseDate.getDate() + i);
+        const iso = d.toISOString().split('T')[0];
+        const dayNum = String(d.getDate()).padStart(2, '0');
+        const monthNum = String(d.getMonth() + 1).padStart(2, '0');
+        const weekName = weekDays[d.getDay()];
+        const isSelected = iso === state.selectedDate;
+
+        const btn = document.createElement('button');
+        btn.onclick = () => {
+          state.selectedDate = iso;
+          renderAgendaScreen();
+        };
+        btn.className = isSelected
+          ? 'shrink-0 px-3.5 py-2.5 rounded-2xl bg-[#a3e635] text-black font-extrabold text-center shadow neon-glow transition'
+          : 'shrink-0 px-3.5 py-2.5 rounded-2xl bg-dark-card border border-dark-border text-gray-300 hover:border-gray-600 text-center transition';
+
+        btn.innerHTML = `
+          <span class="block text-[11px] uppercase ${isSelected ? 'text-black/80 font-bold' : 'text-gray-400'}">${weekName}</span>
+          <span class="block text-sm font-extrabold mt-0.5">${dayNum}/${monthNum}</span>
+        `;
+        container.appendChild(btn);
+      }
+
+      const formattedFull = baseDate.toLocaleDateString('pt-BR', {
+        weekday: 'long',
+        day: '2-digit',
+        month: 'long'
+      });
+      document.getElementById('selectedDateFullLabel').textContent = formattedFull;
+      document.getElementById('datePickerInput').value = state.selectedDate;
+    }
+
+    window.goToToday = function () {
+      state.selectedDate = new Date().toISOString().split('T')[0];
+      renderAgendaScreen();
+    };
+
+    window.selectDateFromPicker = function (val) {
+      if (val) {
+        state.selectedDate = val;
+        renderAgendaScreen();
+      }
+    };
+
+    function getGymBadgeClasses(color) {
+      const map = {
+        amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        blue: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+        emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        purple: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+        rose: 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+      };
+      return map[color] || map.amber;
+    }
+
+    function renderAgendaScreen() {
+      renderDateStrip();
+
+      const dayClasses = state.classes
+        .filter(c => c.date === state.selectedDate)
+        .sort((a, b) => a.time.localeCompare(b.time));
+
+      document.getElementById('summaryDayCount').textContent = dayClasses.length;
+      const totalVal = dayClasses.reduce((acc, c) => acc + Number(c.price || 0), 0);
+      document.getElementById('summaryDayTotal').textContent = formatBRL(totalVal);
+
+      const listEl = document.getElementById('scheduleList');
+      if (dayClasses.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-dark-card/60 border border-dashed border-dark-border rounded-2xl p-8 text-center">
+            <i data-lucide="calendar-off" class="w-10 h-10 text-gray-600 mx-auto mb-2"></i>
+            <p class="text-sm font-semibold text-gray-300">Nenhuma aula agendada neste dia</p>
+            <p class="text-xs text-gray-500 mt-1">Toque no botão + abaixo para agendar um horário</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      listEl.innerHTML = dayClasses.map(item => {
+        const student = state.students.find(s => s.id === item.studentId) || { name: 'Aluno Removido', phone: '' };
+        const gym = state.gyms.find(g => g.id === item.gymId) || { name: 'Local não definido', color: 'amber' };
+        const service = state.services.find(s => s.id === item.serviceId) || { name: 'Aula Personal' };
+        const isPaid = item.paymentStatus === 'pago';
+
+        return `
+          <div class="bg-dark-card border ${item.completed ? 'border-emerald-500/40 opacity-85' : 'border-dark-border'} rounded-2xl p-4 space-y-3 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-3">
+                <div class="pt-0.5">
+                  <span class="text-lg font-black text-[#a3e635] tracking-tight">${item.time}</span>
+                </div>
+                <div>
+                  <h3 class="text-base font-bold text-white flex items-center gap-1.5">
+                    <span>${student.name}</span>
+                    ${item.completed ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">Concluída</span>' : ''}
+                  </h3>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold border mt-1 ${getGymBadgeClasses(gym.color)}">
+                    <i data-lucide="map-pin" class="w-3 h-3"></i>
+                    ${gym.name}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Badge Pagamento Clicável -->
+              <button onclick="toggleClassPayment('${item.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                isPaid
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                  : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+              }" title="Toque para alternar Pago/Pendente">
+                ${isPaid ? 'Pago' : 'Pendente'}
+              </button>
+            </div>
+
+            <!-- Serviço e Valor -->
+            <div class="flex items-center justify-between text-xs text-gray-300 bg-dark-bg/70 px-3 py-2 rounded-xl border border-dark-border/60">
+              <span>${service.name}</span>
+              <strong class="text-white font-extrabold">${formatBRL(item.price)}</strong>
+            </div>
+
+            <!-- Ações Rápidas do Cartão -->
+            <div class="flex items-center justify-between pt-1 gap-2">
+              <button onclick="openCompleteClassModal('${item.id}')" class="flex-1 py-2 px-3 rounded-xl ${
+                item.completed
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-[#a3e635] hover:bg-[#84cc16] text-black font-extrabold'
+              } text-xs flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span>${item.completed ? 'Atualizar Peso' : 'Concluir + Peso'}</span>
+              </button>
+
+              <button onclick="sendWhatsAppReminder('${item.id}')" class="p-2 rounded-xl bg-dark-bg border border-dark-border text-emerald-400 hover:border-emerald-500/50 transition" title="Lembrete no WhatsApp">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+              </button>
+
+              <button onclick="deleteScheduledClass('${item.id}')" class="p-2 rounded-xl bg-dark-bg border border-dark-border text-gray-400 hover:text-red-400 transition" title="Excluir aula">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    window.openScheduleModal = function () {
+      if (state.students.length === 0 || state.gyms.length === 0 || state.services.length === 0) {
+        showToast('Cadastre pelo menos 1 aluno, 1 serviço e 1 local primeiro!');
+        switchScreen('manage');
+        return;
+      }
+
+      document.getElementById('schedStudentId').innerHTML = state.students
+        .map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      document.getElementById('schedGymId').innerHTML = state.gyms
+        .map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+      document.getElementById('schedServiceId').innerHTML = state.services
+        .map(s => `<option value="${s.id}">${s.name} (${formatBRL(s.price)})</option>`).join('');
+
+      document.getElementById('schedDate').value = state.selectedDate;
+      onScheduleServiceChange();
+      openModal('scheduleModal');
+    };
+
+    window.onScheduleServiceChange = function () {
+      const srvId = document.getElementById('schedServiceId').value;
+      const srv = state.services.find(s => s.id === srvId);
+      if (srv) {
+        document.getElementById('schedPrice').value = srv.price;
+      }
+    };
+
+    window.saveScheduleClass = async function (e) {
+      e.preventDefault();
+      const baseDateStr = document.getElementById('schedDate').value;
+      const repeatWeeks = parseInt(document.getElementById('schedRepeatWeeks').value || '1', 10);
+      const studentId = document.getElementById('schedStudentId').value;
+      const time = document.getElementById('schedTime').value;
+      const gymId = document.getElementById('schedGymId').value;
+      const serviceId = document.getElementById('schedServiceId').value;
+      const price = parseFloat(document.getElementById('schedPrice').value || 0);
+      const paymentStatus = document.getElementById('schedPaymentStatus').value;
+
+      const baseDate = new Date(baseDateStr + 'T12:00:00');
+      for (let w = 0; w < repeatWeeks; w++) {
+        const d = new Date(baseDate);
+        d.setDate(baseDate.getDate() + w * 7);
+        const isoDate = d.toISOString().split('T')[0];
+
+        state.classes.push({
+          id: 'c_' + Date.now() + '_' + w,
+          studentId,
+          date: isoDate,
+          time,
+          gymId,
+          serviceId,
+          price,
+          paymentStatus,
+          completed: false
+        });
+      }
+
+      state.selectedDate = baseDateStr;
+      closeModal('scheduleModal');
+      renderAgendaScreen();
+      await saveAllUserDataToFirebase();
+      showToast(repeatWeeks > 1 ? `${repeatWeeks} aulas agendadas na nuvem!` : 'Aula agendada com sucesso!');
+    };
+
+    window.toggleClassPayment = async function (classId) {
+      const cls = state.classes.find(c => c.id === classId);
+      if (!cls) return;
+      cls.paymentStatus = cls.paymentStatus === 'pago' ? 'pendente' : 'pago';
+      refreshAllUI();
+      await saveAllUserDataToFirebase();
+      showToast(`Status alterado para ${cls.paymentStatus.toUpperCase()}`);
+    };
+
+    window.deleteScheduledClass = async function (classId) {
+      state.classes = state.classes.filter(c => c.id !== classId);
+      refreshAllUI();
+      await saveAllUserDataToFirebase();
+      showToast('Aula removida da agenda.');
+    };
+
+    window.sendWhatsAppReminder = function (classId) {
+      const cls = state.classes.find(c => c.id === classId);
+      if (!cls) return;
+      const student = state.students.find(s => s.id === cls.studentId);
+      const gym = state.gyms.find(g => g.id === cls.gymId);
+      const phone = (student?.phone || '').replace(/\D/g, '');
+      const dateBr = cls.date.split('-').reverse().join('/');
+      const msg = encodeURIComponent(
+        `Olá ${student?.name || ''}! Passando para confirmar nosso treino dia ${dateBr} às ${cls.time} (${gym?.name || 'Local combinado'}). Bora treinar! 💪`
+      );
+      window.open(`https://wa.me/${phone ? '55' + phone : ''}?text=${msg}`, '_blank');
+    };
+
+    // =========================================================================
+    // 8. CONCLUIR AULA + REGISTRO DE PESO PARA EVOLUÇÃO
+    // =========================================================================
+    window.openCompleteClassModal = function (classId) {
+      const cls = state.classes.find(c => c.id === classId);
+      if (!cls) return;
+      const student = state.students.find(s => s.id === cls.studentId);
+      const lastWeight = student?.weightHistory?.length
+        ? student.weightHistory[student.weightHistory.length - 1].weight
+        : (student?.initialWeight || '');
+
+      document.getElementById('completeClassId').value = classId;
+      document.getElementById('completeClassStudentName').textContent = student?.name || 'Aluno';
+      document.getElementById('completeClassWeight').value = lastWeight;
+      document.getElementById('completeClassNote').value = '';
+      openModal('completeClassModal');
+    };
+
+    window.confirmCompleteClass = async function (e) {
+      e.preventDefault();
+      const classId = document.getElementById('completeClassId').value;
+      const newWeight = parseFloat(document.getElementById('completeClassWeight').value);
+      const note = document.getElementById('completeClassNote').value.trim() || 'Aula concluída';
+
+      const cls = state.classes.find(c => c.id === classId);
+      if (!cls) return;
+      const student = state.students.find(s => s.id === cls.studentId);
+
+      if (student && !isNaN(newWeight)) {
+        const updatedHistory = [...(student.weightHistory || [])];
+        const existingIdx = updatedHistory.findIndex(h => h.date === cls.date);
+        if (existingIdx >= 0) {
+          updatedHistory[existingIdx] = { date: cls.date, weight: newWeight, note };
+        } else {
+          updatedHistory.push({ date: cls.date, weight: newWeight, note });
+        }
+        updatedHistory.sort((a, b) => a.date.localeCompare(b.date));
+        student.weightHistory = updatedHistory;
+        cls.completed = true;
+      }
+
+      closeModal('completeClassModal');
+      refreshAllUI();
+      await saveAllUserDataToFirebase();
+      showToast('Aula concluída e peso salvo no Firebase!');
+    };
+
+    // =========================================================================
+    // 9. CADASTROS: ALUNOS (COM GRÁFICO DE EVOLUÇÃO), SERVIÇOS E ACADEMIAS
+    // =========================================================================
+    window.openStudentModal = function (studentId = null) {
+      document.getElementById('editStudentId').value = studentId || '';
+      if (studentId) {
+        const st = state.students.find(s => s.id === studentId);
+        document.getElementById('studentModalTitle').textContent = 'Editar Aluno';
+        document.getElementById('studentName').value = st.name;
+        document.getElementById('studentPhone').value = st.phone || '';
+        document.getElementById('studentInitialWeight').value = st.initialWeight;
+        document.getElementById('studentGoalWeight').value = st.goalWeight || '';
+        document.getElementById('studentNotes').value = st.notes || '';
+      } else {
+        document.getElementById('studentModalTitle').textContent = 'Novo Aluno';
+        document.getElementById('studentName').value = '';
+        document.getElementById('studentPhone').value = '';
+        document.getElementById('studentInitialWeight').value = '';
+        document.getElementById('studentGoalWeight').value = '';
+        document.getElementById('studentNotes').value = '';
+      }
+      openModal('studentModal');
+    };
+
+    window.saveStudent = async function (e) {
+      e.preventDefault();
+      const editId = document.getElementById('editStudentId').value;
+      const name = document.getElementById('studentName').value.trim();
+      const phone = document.getElementById('studentPhone').value.trim();
+      const initialWeight = parseFloat(document.getElementById('studentInitialWeight').value);
+      const goalWeight = parseFloat(document.getElementById('studentGoalWeight').value) || null;
+      const notes = document.getElementById('studentNotes').value.trim();
+
+      if (editId) {
+        const existing = state.students.find(s => s.id === editId);
+        if (existing) {
+          Object.assign(existing, { name, phone, initialWeight, goalWeight, notes });
+        }
+      } else {
+        state.students.push({
+          id: 'st_' + Date.now(),
+          name,
+          phone,
+          initialWeight,
+          goalWeight,
+          notes,
+          weightHistory: [
+            { date: todayStr, weight: initialWeight, note: 'Peso no dia do cadastro' }
+          ]
+        });
+      }
+
+      closeModal('studentModal');
+      refreshAllUI();
+      await saveAllUserDataToFirebase();
+      showToast('Cadastro do aluno salvo na nuvem!');
+    };
+
+    function renderStudentsList() {
+      const term = (document.getElementById('searchStudentInput')?.value || '').toLowerCase();
+      const filtered = state.students.filter(s => s.name.toLowerCase().includes(term));
+      const container = document.getElementById('studentsList');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p class="text-xs text-gray-500 text-center py-6">Nenhum aluno encontrado. Clique em "+ Novo Aluno" acima.</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(st => {
+        const history = st.weightHistory || [];
+        const currentW = history.length ? history[history.length - 1].weight : st.initialWeight;
+        const diff = (currentW - st.initialWeight).toFixed(1);
+        const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
+
+        return `
+          <div class="bg-dark-card border border-dark-border rounded-2xl p-4 space-y-3">
+            <div class="flex items-start justify-between">
+              <div>
+                <h4 class="text-base font-bold text-white">${st.name}</h4>
+                <p class="text-xs text-gray-400 mt-0.5">
+                  Inicial: <strong>${st.initialWeight} kg</strong> • Atual: <strong class="text-white">${currentW} kg</strong>
+                </p>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${
+                Number(diff) <= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-blue-500/15 text-blue-300'
+              }">
+                ${diffSign} kg
+              </span>
+            </div>
+
+            ${st.notes ? `<p class="text-xs text-gray-400 bg-dark-bg/70 px-3 py-2 rounded-xl">${st.notes}</p>` : ''}
+
+            <div class="flex items-center gap-2 pt-1">
+              <button onclick="openEvolutionModal('${st.id}')" class="flex-1 py-2 px-3 rounded-xl bg-[#a3e635]/15 hover:bg-[#a3e635]/25 border border-[#a3e635]/40 text-[#a3e635] text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="trending-up" class="w-4 h-4"></i>
+                <span>Ver Evolução</span>
+              </button>
+              <button onclick="openStudentModal('${st.id}')" class="p-2 rounded-xl bg-dark-bg border border-dark-border text-gray-300 hover:text-white">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // Gráfico e Histórico de Evolução
+    window.openEvolutionModal = function (studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+
+      document.getElementById('evoStudentId').value = st.id;
+      document.getElementById('evoStudentName').textContent = `Evolução — ${st.name}`;
+
+      const history = [...(st.weightHistory || [])].sort((a, b) => a.date.localeCompare(b.date));
+      const initial = st.initialWeight;
+      const current = history.length ? history[history.length - 1].weight : initial;
+      const diff = (current - initial).toFixed(1);
+
+      document.getElementById('evoInitialWeight').textContent = `${initial} kg`;
+      document.getElementById('evoCurrentWeight').textContent = `${current} kg`;
+      document.getElementById('evoDiffWeight').textContent = `${diff > 0 ? '+' : ''}${diff} kg`;
+
+      document.getElementById('evoHistoryList').innerHTML = [...history].reverse().map(entry => `
+        <div class="flex items-center justify-between bg-dark-bg px-3 py-2 rounded-xl border border-dark-border text-xs">
+          <div>
+            <span class="font-bold text-white">${entry.date.split('-').reverse().join('/')}</span>
+            <span class="text-gray-400 block text-[11px]">${entry.note || 'Pesagem'}</span>
+          </div>
+          <span class="text-sm font-extrabold text-[#a3e635]">${entry.weight} kg</span>
+        </div>
+      `).join('');
+
+      openModal('evolutionModal');
+
+      const ctx = document.getElementById('weightChartCanvas').getContext('2d');
+      if (weightChartInstance) weightChartInstance.destroy();
+
+      weightChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: history.map(h => h.date.split('-').slice(1).reverse().join('/')),
+          datasets: [{
+            label: 'Peso (kg)',
+            data: history.map(h => h.weight),
+            borderColor: '#a3e635',
+            backgroundColor: 'rgba(163, 230, 53, 0.15)',
+            borderWidth: 3,
+            pointBackgroundColor: '#a3e635',
+            pointRadius: 4,
+            tension: 0.35,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
+            y: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+          }
+        }
+      });
+    };
+
+    window.addManualWeightEntry = async function (e) {
+      e.preventDefault();
+      const studentId = document.getElementById('evoStudentId').value;
+      const weight = parseFloat(document.getElementById('manualWeightInput').value);
+      const st = state.students.find(s => s.id === studentId);
+      if (!st || isNaN(weight)) return;
+
+      st.weightHistory = [...(st.weightHistory || []), { date: todayStr, weight, note: 'Registro avulso' }];
+      document.getElementById('manualWeightInput').value = '';
+      refreshAllUI();
+      openEvolutionModal(studentId);
+      await saveAllUserDataToFirebase();
+      showToast('Novo peso salvo na nuvem!');
+    };
+
+    // CRUD Serviços
+    window.saveService = async function (e) {
+      e.preventDefault();
+      state.services.push({
+        id: 'srv_' + Date.now(),
+        name: document.getElementById('serviceName').value.trim(),
+        price: parseFloat(document.getElementById('servicePrice').value),
+        desc: document.getElementById('serviceDesc').value.trim()
+      });
+
+      e.target.reset();
+      closeModal('serviceModal');
+      refreshAllUI();
+      await saveAllUserDataToFirebase();
+      showToast('Serviço cadastrado!');
+    };
+
+    function renderServicesList() {
+      const container = document.getElementById('servicesList');
+      container.innerHTML = state.services.map(srv => `
+        <div class="bg-dark-card border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <h4 class="text-base font-bold text-white">${srv.name}</h4>
+            <p class="text-lg font-extrabold text-[#a3e635] mt-0.5">${formatBRL(srv.price)}</p>
+            ${srv.desc ? `<p class="text-xs text-gray-400 mt-0.5">${srv.desc}</p>` : ''}
+          </div>
+          <button onclick="deleteService('${srv.id}')" class="p-2 rounded-xl bg-dark-bg text-gray-400 hover:text-red-400">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    window.deleteService = async function (id) {
+      state.services = state.services.filter(s => s.id !== id);
+      refreshAllUI();
+      await saveAllUserDataToFirebase();
+      showToast('Serviço removido.');
+    };
+
+    // CRUD Academias / Locais
+    window.saveGym = async function (e) {
+      e.preventDefault();
+      state.gyms.push({
+        id: 'gym_' + Date.now(),
+        name: document.getElementById('gymName').value.trim(),
+        address: document.getElementById('gymAddress').value.trim(),
+        color: document.getElementById('gymColor').value
+      });
+
+      e.target.reset();
+      closeModal('gymModal');
+      refreshAllUI();
+      await saveAllUserDataToFirebase();
+      showToast('Local cadastrado!');
+    };
+
+    function renderGymsList() {
+      const container = document.getElementById('gymsList');
+      container.innerHTML = state.gyms.map(gym => `
+        <div class="bg-dark-card border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-lg text-xs font-bold border ${getGymBadgeClasses(gym.color)}">
+              ${gym.name}
+            </span>
+            <p class="text-xs text-gray-400 mt-1.5">${gym.address || 'Endereço não informado'}</p>
+          </div>
+          <button onclick="deleteGym('${gym.id}')" class="p-2 rounded-xl bg-dark-bg text-gray-400 hover:text-red-400">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    window.deleteGym = async function (id) {
+      state.gyms = state.gyms.filter(g => g.id !== id);
+      refreshAllUI();
+      await saveAllUserDataToFirebase();
+      showToast('Local removido.');
+    };
+
+    // =========================================================================
+    // 10. TELA 3: ORÇAMENTO + GERAR PRINT E ENVIAR NO WHATSAPP
+    // =========================================================================
+    function initQuoteBuilder() {
+      document.getElementById('previewPersonalName').textContent = state.profile.name || 'Personal Trainer';
+      document.getElementById('previewPersonalCref').textContent = state.profile.cref || '';
+      document.getElementById('previewPersonalPhone').textContent = state.profile.phone || '';
+      document.getElementById('previewDateToday').textContent = new Date().toLocaleDateString('pt-BR');
+
+      const box = document.getElementById('quoteServicesCheckboxes');
+      box.innerHTML = state.services.map((srv, idx) => `
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-dark-bg border border-dark-border cursor-pointer hover:border-[#a3e635]/40">
+          <div class="flex items-center gap-2.5">
+            <input type="checkbox" value="${srv.id}" ${idx === 0 ? 'checked' : ''} onchange="updateQuotePreview()" class="quote-srv-check w-4 h-4 accent-[#a3e635]" />
+            <span class="text-xs font-semibold text-white">${srv.name}</span>
+          </div>
+          <span class="text-xs font-bold text-[#a3e635]">${formatBRL(srv.price)}</span>
+        </label>
+      `).join('');
+
+      document.getElementById('quoteGymSelect').innerHTML =
+        `<option value="A combinar">A combinar</option>` +
+        state.gyms.map(g => `<option value="${g.name}">${g.name}</option>`).join('');
+
+      updateQuotePreview();
+    }
+
+    window.updateQuotePreview = function () {
+      const clientName = document.getElementById('quoteClientName').value.trim() || 'Novo Aluno';
+      const gymName = document.getElementById('quoteGymSelect').value || 'A combinar';
+      const discount = parseFloat(document.getElementById('quoteDiscount').value) || 0;
+      const validity = document.getElementById('quoteValidity').value.trim() || 'Válido por 7 dias';
+
+      document.getElementById('previewClientName').textContent = clientName;
+      document.getElementById('previewGymName').textContent = gymName;
+      document.getElementById('previewValidityText').textContent = validity;
+
+      const checkedIds = Array.from(document.querySelectorAll('.quote-srv-check:checked')).map(el => el.value);
+      const selectedServices = state.services.filter(s => checkedIds.includes(s.id));
+
+      const itemsContainer = document.getElementById('previewItemsList');
+      if (selectedServices.length === 0) {
+        itemsContainer.innerHTML = `<div class="text-xs text-gray-400 text-center py-1">Selecione pelo menos um serviço</div>`;
+      } else {
+        itemsContainer.innerHTML = selectedServices.map(s => `
+          <div class="flex justify-between items-center text-sm">
+            <span class="text-gray-200">${s.name}</span>
+            <span class="font-bold text-white">${formatBRL(s.price)}</span>
+          </div>
+        `).join('');
+      }
+
+      const subtotal = selectedServices.reduce((acc, s) => acc + Number(s.price), 0);
+      const total = Math.max(0, subtotal - discount);
+
+      const discRow = document.getElementById('previewDiscountRow');
+      if (discount > 0) {
+        discRow.classList.remove('hidden');
+        document.getElementById('previewDiscountValue').textContent = `- ${formatBRL(discount)}`;
+      } else {
+        discRow.classList.add('hidden');
+      }
+
+      document.getElementById('previewTotalValue').textContent = formatBRL(total);
+    };
+
+    window.shareQuoteImageWhatsApp = async function () {
+      const card = document.getElementById('quoteCardCapture');
+      const btn = document.getElementById('btnShareQuote');
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = `<span>Gerando imagem...</span>`;
+      btn.disabled = true;
+
+      try {
+        const canvas = await html2canvas(card, {
+          backgroundColor: '#0f1115',
+          scale: 2,
+          useCORS: true
+        });
+
+        canvas.toBlob(async (blob) => {
+          const file = new File([blob], 'proposta-treinamento.png', { type: 'image/png' });
+
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({
+                files: [file],
+                title: 'Proposta de Treinamento',
+                text: `Olá! Segue a proposta de treinamento personalizada.`
+              });
+              showToast('Proposta compartilhada!');
+            } catch (shareErr) {
+              // Compartilhamento cancelado
+            }
+          } else {
+            const link = document.createElement('a');
+            link.download = 'proposta-treinamento.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast('Imagem baixada! Agora é só enviar no WhatsApp.');
+          }
+
+          btn.innerHTML = originalHtml;
+          btn.disabled = false;
+          lucide.createIcons();
+        }, 'image/png');
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao gerar imagem do orçamento.');
+        btn.innerHTML = originalHtml;
+        btn.disabled = false;
+        lucide.createIcons();
+      }
+    };
+
+    // =========================================================================
+    // 11. TELA 4: FINANCEIRO & PERFIL DO PERSONAL
+    // =========================================================================
+    function renderFinanceScreen() {
+      const paidTotal = state.classes
+        .filter(c => c.paymentStatus === 'pago')
+        .reduce((acc, c) => acc + Number(c.price || 0), 0);
+
+      const pendingClasses = state.classes.filter(c => c.paymentStatus !== 'pago');
+      const pendingTotal = pendingClasses.reduce((acc, c) => acc + Number(c.price || 0), 0);
+
+      document.getElementById('finTotalPaid').textContent = formatBRL(paidTotal);
+      document.getElementById('finTotalPending').textContent = formatBRL(pendingTotal);
+      document.getElementById('finTotalForecast').textContent = formatBRL(paidTotal + pendingTotal);
+      document.getElementById('pendingCountBadge').textContent = pendingClasses.length;
+
+      const listEl = document.getElementById('pendingPaymentsList');
+      if (pendingClasses.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-gray-400 text-center py-3">Nenhuma pendência financeira! 🎉</p>`;
+      } else {
+        listEl.innerHTML = pendingClasses.map(cls => {
+          const st = state.students.find(s => s.id === cls.studentId);
+          return `
+            <div class="flex items-center justify-between bg-dark-bg p-3 rounded-xl border border-dark-border">
+              <div>
+                <p class="text-xs font-bold text-white">${st?.name || 'Aluno'}</p>
+                <p class="text-[11px] text-gray-400">${cls.date.split('-').reverse().join('/')} às ${cls.time} • <strong class="text-amber-400">${formatBRL(cls.price)}</strong></p>
+              </div>
+              <button onclick="toggleClassPayment('${cls.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[11px] font-bold">
+                Dar Baixa
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('profileNameInput').value = state.profile.name || '';
+      document.getElementById('profileCrefInput').value = state.profile.cref || '';
+      document.getElementById('profilePhoneInput').value = state.profile.phone || '';
+    }
+
+    window.savePersonalProfile = async function () {
+      state.profile = {
+        name: document.getElementById('profileNameInput').value.trim(),
+        cref: document.getElementById('profileCrefInput').value.trim(),
+        phone: document.getElementById('profilePhoneInput').value.trim()
+      };
+      document.getElementById('headerSubtitle').textContent = state.profile.name || state.userEmail;
+      await saveAllUserDataToFirebase();
+      showToast('Dados profissionais salvos no Firebase!');
+    };
+
+    // =========================================================================
+    // UTILITÁRIOS E INICIALIZAÇÃO
+    // =========================================================================
+    function formatBRL(val) {
+      return Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function refreshAllUI() {
+      renderAgendaScreen();
+      renderStudentsList();
+      renderServicesList();
+      renderGymsList();
+      if (state.currentScreen === 'finance') renderFinanceScreen();
+      if (state.currentScreen === 'quotes') initQuoteBuilder();
+    }
+
+    lucide.createIcons();
+  </script>
+</body>
+</html>
